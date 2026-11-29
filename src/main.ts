@@ -1,8 +1,8 @@
-import { Notice, Plugin, normalizePath, type TFile } from 'obsidian';
+import { Notice, Plugin, SuggestModal, normalizePath, type App, type TFile } from 'obsidian';
 import type { SponsorsManager } from './license/index';
 import { createGitHubSponsors } from './license/github-obsidian';
-import { SPONSORS, bindPro, isPro, resetPro } from './pro';
-import { DEFAULT_SETTINGS, ContextTreesSettingTab, normalizeSettings, type ContextTreesSettings } from './settings';
+import { SPONSORS, bindPro, isPro, proNotice, resetPro } from './pro';
+import { DEFAULT_SETTINGS, ContextTreesSettingTab, normalizeSettings, type ContextTreesSettings, type SavedQuery } from './settings';
 import { ContextTreesView, VIEW_ID, type Mode } from './view';
 import { setupHello } from './hello/index';
 import WHATS_NEW from './whats-new.json';
@@ -33,6 +33,8 @@ export default class ContextTreesPlugin extends Plugin {
 		this.addRibbonIcon('list-tree', 'Open context trees', () => void this.open('search'));
 		this.addCommand({ id: 'open', name: 'Open the side view', callback: () => void this.open('search') });
 		this.addCommand({ id: 'search', name: 'Search the vault', callback: () => void this.open('search', true) });
+		this.addCommand({ id: 'search-regex', name: 'Search the vault with a regular expression', callback: () => void this.openRegexSearch() });
+		this.addCommand({ id: 'run-saved-query', name: 'Run a saved query', callback: () => this.chooseSavedQuery() });
 		this.addCommand({ id: 'backlinks', name: 'Show backlinks of the current note', callback: () => void this.open('backlinks') });
 		this.addCommand({
 			id: 'export',
@@ -110,6 +112,45 @@ export default class ContextTreesPlugin extends Plugin {
 		await this.saveData(this.settings);
 	}
 
+	/** Pro: opens the view in search mode with regular expression matching on. */
+	async openRegexSearch(initialQuery?: string): Promise<ContextTreesView | null> {
+		if (!isPro()) {
+			proNotice('Regular expression search is a pro feature.', 'regex-search');
+			return null;
+		}
+		const view = await this.open('search', true);
+		if (!view) return null;
+		view.setQuery(initialQuery ?? '', { regex: true });
+		if (initialQuery) await view.runNow();
+		return view;
+	}
+
+	/** Pro: picks a saved query and runs it in Context Trees. */
+	chooseSavedQuery(): void {
+		if (!isPro()) {
+			proNotice('Saved queries are a pro feature.', 'saved-queries');
+			return;
+		}
+		if (this.settings.saved.length === 0) {
+			new Notice('No saved queries yet. Save a query in Context Trees first.');
+			return;
+		}
+		new SavedQuerySuggestModal(this.app, this.settings.saved, (entry) => void this.runSavedQuery(entry)).open();
+	}
+
+	/** Pro: runs one saved query in Context Trees. */
+	async runSavedQuery(entry: SavedQuery): Promise<ContextTreesView | null> {
+		if (!isPro()) {
+			proNotice('Saved queries are a pro feature.', 'saved-queries');
+			return null;
+		}
+		const view = await this.open('search', false);
+		if (!view) return null;
+		view.setQuery(entry.query, { regex: entry.regex, caseSensitive: entry.caseSensitive });
+		await view.runNow();
+		return view;
+	}
+
 	/** Pro: writes Markdown to a new note beside the new-note folder and opens it. */
 	async writeExport(markdown: string, label: string): Promise<TFile | null> {
 		if (!isPro()) return null;
@@ -124,6 +165,32 @@ export default class ContextTreesPlugin extends Plugin {
 		new Notice(`Exported to ${file.path}`);
 		await this.app.workspace.getLeaf('tab').openFile(file);
 		return file;
+	}
+}
+
+class SavedQuerySuggestModal extends SuggestModal<SavedQuery> {
+	constructor(
+		app: App,
+		private readonly queries: readonly SavedQuery[],
+		private readonly onPick: (entry: SavedQuery) => void,
+	) {
+		super(app);
+		this.setPlaceholder('Select a saved query');
+	}
+
+	getSuggestions(query: string): SavedQuery[] {
+		const q = query.trim().toLowerCase();
+		return this.queries.filter((item) => item.name.toLowerCase().includes(q) || item.query.toLowerCase().includes(q));
+	}
+
+	renderSuggestion(item: SavedQuery, el: HTMLElement): void {
+		el.createDiv({ text: item.name });
+		const flags = [item.regex ? 'regex' : 'text', item.caseSensitive ? 'case sensitive' : 'any case'].join(', ');
+		el.createEl('small', { text: `${item.query} (${flags})` });
+	}
+
+	onChooseSuggestion(item: SavedQuery): void {
+		this.onPick(item);
 	}
 }
 

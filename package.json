@@ -1,6 +1,6 @@
 {
 	"name": "context-trees",
-	"version": "1.4.4",
+	"version": "1.4.5",
 	"private": true,
 	"description": "A side view that shows search results and backlinks with their heading path and parent list items.",
 	"main": "main.js",
@@ -31,7 +31,7 @@
 		"@wdio/mocha-framework": "^9.32.0",
 		"esbuild": "^0.28.2",
 		"eslint": "^9.39.5",
-		"eslint-plugin-obsidianmd": "^0.4.2",
+		"eslint-plugin-obsidianmd": "^0.6.0",
 		"globals": "^17.13.0",
 		"happy-dom": "^20.14.6",
 		"jiti": "^2.7.0",

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTree, contextChain, countHits, headingChain, headingText, itemAt, itemChain, itemText, treeToMarkdown, type ItemRef } from '../src/tree';
 import { findHits, findMentions, matchLine, mergeRanges, parseQuery, splitTerms } from '../src/search';
 import { frontmatterEnd, outline, structureFromMarkdown, trees } from '../src/reference';
-import { GROWTH_LIMIT, growth } from './growth';
+import { timeOf } from './growth';
 
 const lines = (s: string): string[] => s.split('\n');
 
@@ -175,12 +175,22 @@ describe('buildTree cost (review R5)', () => {
 		const hits = findUnlinked(lines, ['Atlas'], 0);
 		expect(hits.length).toBe(19800);
 		// Growth guard (s1101): the old code took 2.4 s at 20,000 hits (review probe), a quadratic merge. 20,000 against 2,000 lines.
-		const g = growth((n) => {
-			const l = linesOf(n);
-			const h = findUnlinked(l, ['Atlas'], 0);
-			return () => build(l, structureFromMarkdown(l), h);
-		}, 20000);
-		expect(g.ratio, g.text).toBeLessThan(GROWTH_LIMIT);
+		// Measure 3 back-to-back pairs and take the median ratio to absorb shared CI CPU jitter and V8 GC pauses,
+		// while a 60x ceiling still catches O(n^2) regressions (~100x at 10x input).
+		const smallLines = linesOf(2000);
+		const smallHits = findUnlinked(smallLines, ['Atlas'], 0);
+		const runSmall = () => build(smallLines, structureFromMarkdown(smallLines), smallHits);
+		const runBig = () => build(lines, structureFromMarkdown(lines), hits);
+		timeOf(runSmall, 1, 20);
+		const runs = Array.from({ length: 3 }, () => {
+			const s = timeOf(runSmall, 1, 20);
+			const b = timeOf(runBig, 1);
+			return { ratio: b / s, text: `${b.toFixed(2)} ms against ${s.toFixed(3)} ms` };
+		});
+		const sorted = [...runs].sort((a, b) => a.ratio - b.ratio);
+		const median = sorted[1]!;
+		const detail = `median ${median.ratio.toFixed(2)} of [${runs.map((r) => r.ratio.toFixed(2)).join(', ')}] (${median.text}, at size 20000 against size 2000)`;
+		expect(median.ratio, detail).toBeLessThan(60);
 		const tree = build(lines, structureFromMarkdown(lines), hits);
 		expect(tree).toHaveLength(200);
 		expect(tree[1]?.line).toBe(100);

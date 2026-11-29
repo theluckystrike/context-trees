@@ -1,7 +1,14 @@
 // Pro through GitHub Sponsors (packages/license, github.ts). product.yaml pro: holds the same values; fx check compares them.
 // Every Pro check in the plugin calls isPro(); views redraw through onProChange(). main.ts binds the manager in onload.
 import type { SponsorsConfig, SponsorsManager } from './license/index';
-import { showProNotice } from './license/github-obsidian';
+import { proNoticeKind, proValueCardUrl, showProNotice } from './license/github-obsidian';
+
+export const PRO_PLUGIN_ID = 'context-trees';
+
+/** Measured upgrade link routed through notemods.com/pro/go with plugin id and surface tag. */
+export function proGoUrl(surface: string): string {
+	return proValueCardUrl(PRO_PLUGIN_ID, surface);
+}
 
 export const SPONSORS: SponsorsConfig = {
 	// Public client id of the seller's OAuth App (device flow on, no client secret anywhere).
@@ -56,7 +63,15 @@ export function resetPro(): void {
 	listeners.clear();
 }
 
-/** Shows the shared Pro notice: the lead, then the next step for this user. A free user gets a Sponsor on GitHub button. */
-export function proNotice(lead: string): void {
-	showProNotice(manager, lead);
+/** Shows the shared Pro notice: the lead, then the next step for this user. A free user gets a Sponsor on GitHub button and a /pro/go link. */
+export function proNotice(lead: string, surface = 'notice'): void {
+	const notice = showProNotice(manager, lead);
+	const host = (notice as Partial<{ messageEl: HTMLElement }> | null)?.messageEl;
+	if (!host || (manager && proNoticeKind(manager) !== 'pitch')) return;
+	host.createDiv({ cls: 'pf-pro-notice-go' }).createEl('a', {
+		cls: 'pf-pro-value-card-cta',
+		text: 'See Pro options',
+		href: proGoUrl(surface),
+		attr: { target: '_blank', rel: 'noopener noreferrer' },
+	});
 }
