@@ -123,13 +123,16 @@ The settings tab has the Pro section: GitHub sign in, the status and Refresh.
 
 No. It has no code from Better Search Views. Context Trees is its own view on the public API, and the core Search and Backlinks panes do not change.
 
-### How fast is it?
+## NoteMods Pro
 
-In the end-to-end test with 2,000 small notes, first results must show in less than 1 second and a full search must end in less than 4 seconds. In an unlinked mention scan of those notes, the scan's own work must stop for the editor within 50 ms (5 to 33 ms in five CI runs). A 4 ms timer that also waits for the work of Obsidian waited 23 to 51 ms. The test fails at 100 ms.
+One sponsorship unlocks Pro in this plugin and across the full NoteMods collection. Lock in the $15 lifetime tier on [GitHub Sponsors](https://github.com/sponsors/theluckystrike) before December 31, when the lifetime price moves from $15 to $29.
 
-### Does it change my notes?
+| Plan | Price | Included |
+| --- | --- | --- |
+| Free | $0 | Core features with no account required |
+| NoteMods Pro | $5 monthly or $15 lifetime through Dec 31 ($29 after) | All Pro features in this plugin and every NoteMods plugin |
 
-No. It only reads notes. Export creates a new note.
+Explore the [NoteMods starter vault](https://notemods.com/starter-vault/) or use the [quick install guide](https://notemods.com/install-now/) to get set up in minutes.
 
 ## Payment, account and network
 
