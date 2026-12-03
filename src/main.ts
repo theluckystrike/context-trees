@@ -58,8 +58,10 @@ export default class ContextTreesPlugin extends Plugin {
 	onunload(): void {
 		if (this.saveTimer !== null) {
 			window.clearTimeout(this.saveTimer);
+			this.saveTimer = null;
 			void this.saveSettings();
 		}
+		this.settingTab = null;
 		resetPro();
 	}
 
@@ -197,5 +199,6 @@ class SavedQuerySuggestModal extends SuggestModal<SavedQuery> {
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 /** Local time as YYYY-MM-DD HHmm. Plain Date, so the code does not depend on the moment types. */
 export function timeStamp(d: Date): string {
-	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+	const safe = d instanceof Date && Number.isFinite(d.getTime()) ? d : new Date();
+	return `${safe.getFullYear()}-${pad2(safe.getMonth() + 1)}-${pad2(safe.getDate())} ${pad2(safe.getHours())}${pad2(safe.getMinutes())}`;
 }

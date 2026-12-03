@@ -71,7 +71,7 @@ function normalizeSaved(raw: unknown): SavedQuery[] {
 
 /** Fills gaps and drops bad values from saved data, so old or hand-edited data.json never breaks the plugin. */
 export function normalizeSettings(saved: Partial<ContextTreesSettings> | null | undefined): ContextTreesSettings {
-	const s = saved ?? {};
+	const s: Partial<ContextTreesSettings> = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
 	return {
 		debounceMs: clampInt(s.debounceMs, DEBOUNCE_MIN, DEBOUNCE_MAX, DEFAULT_SETTINGS.debounceMs),
 		pageSize: clampInt(s.pageSize, PAGE_MIN, PAGE_MAX, DEFAULT_SETTINGS.pageSize),

@@ -120,4 +120,18 @@ describe('code sections from the metadata cache (review R5)', () => {
 		expect([...codeSectionLines(sections, lines, true).keys()]).toEqual([4, 6]);
 		expect(findUnlinked(lines, ['Atlas'], 0, {}, codeSectionLines(sections, lines, false))).toEqual([]);
 	});
+
+	it('normalizes backslashes, whitespace, and duplicate slashes in inFolders and handles NaN from', async () => {
+		const { inFolders } = await import('../src/mentions');
+		const { findHits, parseQuery } = await import('../src/search');
+		expect(inFolders('Templates/Daily/note.md', ['  Templates\\Daily// '])).toBe(true);
+		expect(inFolders('\\Templates\\Daily\\note.md', ['Templates/Daily'])).toBe(true);
+		expect(inFolders('', ['Templates'])).toBe(false);
+		const parsed = parseQuery('Atlas');
+		expect(parsed.ok).toBe(true);
+		if (parsed.ok) {
+			expect(findHits(['Atlas here'], parsed.query, Number.NaN)).toHaveLength(1);
+		}
+		expect(findUnlinked(['Atlas here'], ['Atlas'], Number.NaN)).toHaveLength(1);
+	});
 });

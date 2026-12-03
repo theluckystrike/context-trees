@@ -148,7 +148,13 @@ export function lineExclusions(line: string, ignore: string[] = [], refs: Set<st
 
 function isWordAt(s: string, i: number): boolean {
 	if (i < 0 || i >= s.length) return false;
-	return /[\p{L}\p{M}\p{N}_]/u.test(s[i] as string);
+	const unit = s.charCodeAt(i);
+	if (unit >= 0xdc00 && unit <= 0xdfff && i > 0) {
+		const previous = s.charCodeAt(i - 1);
+		if (previous >= 0xd800 && previous <= 0xdbff) i--;
+	}
+	const point = s.codePointAt(i);
+	return point !== undefined && /[\p{L}\p{M}\p{N}_]/u.test(String.fromCodePoint(point));
 }
 
 /**
@@ -257,9 +263,13 @@ export function listOf(text: string): string[] {
 
 /** True when a vault path sits in one of the folders (subfolders too). A folder "/" or "" is ignored. */
 export function inFolders(path: string, folders: string[]): boolean {
+	if (typeof path !== 'string' || !Array.isArray(folders)) return false;
+	const normalizedPath = path.trim().replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/+|\/+$/g, '');
+	if (normalizedPath === '') return false;
 	return folders.some((f) => {
-		const clean = f.replace(/^\/+|\/+$/g, '');
-		return clean !== '' && (path === clean || path.startsWith(`${clean}/`));
+		if (typeof f !== 'string') return false;
+		const clean = f.trim().replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/+|\/+$/g, '');
+		return clean !== '' && (normalizedPath === clean || normalizedPath.startsWith(`${clean}/`));
 	});
 }
 

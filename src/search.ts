@@ -91,7 +91,8 @@ export function matchLine(line: string, q: Query): [number, number][] | null {
 /** Hits of a query in the lines of a note, from line `from` on (to skip the properties block). */
 export function findHits(lines: string[], q: Query, from = 0): Hit[] {
 	const out: Hit[] = [];
-	for (let i = Math.max(0, from); i < lines.length; i++) {
+	const start = Number.isFinite(from) ? Math.max(0, Math.floor(from)) : 0;
+	for (let i = start; i < lines.length; i++) {
 		const ranges = matchLine(lines[i] as string, q);
 		if (ranges !== null) out.push({ line: i, ranges });
 	}
@@ -122,7 +123,8 @@ export function findMentions(lines: string[], names: string[], links: Map<number
 	const wanted = names.map((n) => lowerSameLength(n.trim())).filter((n) => n.length > 1);
 	const out: Hit[] = [];
 	if (wanted.length === 0) return out;
-	for (let i = Math.max(0, from); i < lines.length; i++) {
+	const start = Number.isFinite(from) ? Math.max(0, Math.floor(from)) : 0;
+	for (let i = start; i < lines.length; i++) {
 		const hay = lowerSameLength(lines[i] as string);
 		const found: [number, number][] = [];
 		for (const name of wanted) {

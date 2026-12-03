@@ -110,4 +110,18 @@ describe('view memory limits (review R5)', () => {
 		expect(normalizeSettings({ memory }).memory).toEqual({ shared: null, notes: {} });
 		expect(normalizeSettings({ remember: 'global', memory }).memory.notes['a.md']).toEqual(EMPTY_MEMORY);
 	});
+
+	it('ignores empty paths in putNote, array stores in normalizeStore, and NaN mtime in sortFiles', async () => {
+		const { sortFiles } = await import('../src/memory');
+		const store: MemoryStore = { shared: null, notes: {} };
+		expect(putNote(store, '', EMPTY_MEMORY)).toEqual(store);
+		expect(normalizeStore([] as never)).toEqual({ shared: null, notes: {} });
+		const files = [
+			{ basename: 'b', path: 'b.md', mtime: Number.NaN },
+			{ basename: 'a', path: 'a.md', mtime: 200 },
+			{ basename: 'c', path: 'c.md', mtime: 100 },
+		];
+		expect(sortFiles(files, 'modified', 'search').map((f) => f.path)).toEqual(['a.md', 'c.md', 'b.md']);
+		expect(sortFiles(files, 'modified-asc', 'search').map((f) => f.path)).toEqual(['b.md', 'c.md', 'a.md']);
+	});
 });

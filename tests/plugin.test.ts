@@ -37,6 +37,8 @@ describe('settings', () => {
 	it('repairs bad saved settings and clamps the numbers', () => {
 		expect(normalizeSettings({ debounceMs: 'x' as never, pageSize: null as never, foldNotes: 1 as never, saved: 'no' as never })).toEqual(DEFAULT_SETTINGS);
 		expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+		expect(normalizeSettings([] as never)).toEqual(DEFAULT_SETTINGS);
+		expect(normalizeSettings('corrupt' as never)).toEqual(DEFAULT_SETTINGS);
 		expect(normalizeSettings({ debounceMs: 5 }).debounceMs).toBe(100);
 		expect(normalizeSettings({ debounceMs: 99999 }).debounceMs).toBe(1500);
 		expect(normalizeSettings({ pageSize: 3 }).pageSize).toBe(10);
@@ -91,5 +93,10 @@ describe('timeStamp', () => {
 		const { timeStamp } = await import('../src/main');
 		expect(timeStamp(new Date(2026, 0, 5, 7, 3))).toBe('2026-01-05 0703');
 		expect(timeStamp(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31 2359');
+	});
+
+	it('falls back to a valid timestamp for invalid Date inputs', async () => {
+		const { timeStamp } = await import('../src/main');
+		expect(timeStamp(new Date(Number.NaN))).toMatch(/^\d{4}-\d{2}-\d{2} \d{4}$/);
 	});
 });

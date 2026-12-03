@@ -64,7 +64,7 @@ export function normalizeMemory(raw: unknown): ViewMemory | null {
 }
 
 export function normalizeStore(raw: unknown): MemoryStore {
-	const r = (raw !== null && typeof raw === 'object' ? raw : {}) as { shared?: unknown; notes?: unknown };
+	const r = (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as { shared?: unknown; notes?: unknown };
 	const notes: Record<string, ViewMemory> = {};
 	if (r.notes !== null && typeof r.notes === 'object' && !Array.isArray(r.notes)) {
 		const entries = Object.entries(r.notes as Record<string, unknown>).slice(-NOTES_MAX);
@@ -102,6 +102,7 @@ export function branchFolded(m: ViewMemory, path: string, line: number, text: st
 
 /** Saves a memory for a note. The entry moves to the end; the oldest entries go when there are more than NOTES_MAX. */
 export function putNote(store: MemoryStore, path: string, m: ViewMemory): MemoryStore {
+	if (!path) return store;
 	const notes: Record<string, ViewMemory> = {};
 	for (const [k, v] of Object.entries(store.notes)) if (k !== path) notes[k] = v;
 	notes[path] = m;
@@ -159,12 +160,13 @@ export interface SortableFile {
 /** Orders the notes of a scan. "default" keeps the order of 1.3.0: search by modified time, backlinks by path. */
 export function sortFiles<T extends SortableFile>(files: T[], sort: SortOrder, mode: Mode): T[] {
 	const byName = (a: T, b: T): number => a.basename.localeCompare(b.basename) || a.path.localeCompare(b.path);
+	const mtimeOf = (f: T): number => (Number.isFinite(f.mtime) ? f.mtime : 0);
 	const out = [...files];
 	if (sort === 'name') return out.sort(byName);
 	if (sort === 'name-desc') return out.sort((a, b) => byName(b, a));
-	if (sort === 'modified') return out.sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path));
-	if (sort === 'modified-asc') return out.sort((a, b) => a.mtime - b.mtime || a.path.localeCompare(b.path));
-	if (mode === 'search') return out.sort((a, b) => b.mtime - a.mtime);
+	if (sort === 'modified') return out.sort((a, b) => mtimeOf(b) - mtimeOf(a) || a.path.localeCompare(b.path));
+	if (sort === 'modified-asc') return out.sort((a, b) => mtimeOf(a) - mtimeOf(b) || a.path.localeCompare(b.path));
+	if (mode === 'search') return out.sort((a, b) => mtimeOf(b) - mtimeOf(a));
 	if (mode === 'backlinks') return out.sort((a, b) => a.path.localeCompare(b.path));
 	return out;
 }
