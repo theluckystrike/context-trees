@@ -116,9 +116,16 @@ export class ContextTreesView extends ItemView {
 		});
 		this.registerDomEvent(this.inputEl, 'keydown', (e) => {
 			if (e.key === 'Enter') this.schedule(0);
+			else if (e.key === 'Escape' && this.query !== '') {
+				e.preventDefault();
+				this.query = '';
+				this.inputEl.value = '';
+				this.remember();
+				this.schedule(0);
+			}
 		});
 		this.savedEl = root.createDiv({ cls: 'ct-saved' });
-		this.statusEl = root.createDiv({ cls: 'ct-status' });
+		this.statusEl = root.createDiv({ cls: 'ct-status', attr: { role: 'status', 'aria-live': 'polite' } });
 		this.bodyEl = root.createDiv({ cls: 'ct-body' });
 		this.registerDomEvent(this.bodyEl, 'click', (e) => this.onBodyClick(e));
 		this.register(onProChange(() => this.syncHeader()));
@@ -397,7 +404,7 @@ export class ContextTreesView extends ItemView {
 		} else {
 			const target = this.target ?? this.app.workspace.getActiveFile();
 			if (!target) {
-				this.statusEl.setText('Open a note to see its backlinks.');
+				this.statusEl.setText(this.mode === 'unlinked' ? 'Open a note to see its unlinked mentions.' : 'Open a note to see its backlinks.');
 				stats.done = true;
 				return;
 			}

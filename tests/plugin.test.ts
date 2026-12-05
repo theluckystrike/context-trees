@@ -100,3 +100,28 @@ describe('timeStamp', () => {
 		expect(timeStamp(new Date(Number.NaN))).toMatch(/^\d{4}-\d{2}-\d{2} \d{4}$/);
 	});
 });
+
+describe('view keyboard and accessibility', () => {
+	it('clears search input on Escape, exposes live status, and labels empty unlinked mode accurately', async () => {
+		const { ContextTreesView } = await import('../src/view');
+		const app = App.createConfigured__({ files: { 'notes/a.md': '# Hello world' } });
+		const plugin = new ContextTreesPlugin(app as never, manifest as never);
+		await plugin.loadSettings();
+		const leaf = app.workspace.getLeaf(false);
+		const view = new ContextTreesView(leaf as never, plugin);
+		await view.onOpen();
+		const status = view.contentEl.querySelector('.ct-status');
+		expect(status?.getAttribute('role')).toBe('status');
+		expect(status?.getAttribute('aria-live')).toBe('polite');
+		const input = view.contentEl.querySelector('input.ct-input') as HTMLInputElement;
+		view.setQuery('hello');
+		expect(input.value).toBe('hello');
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+		expect(input.value).toBe('');
+		expect(view.getState().query).toBe('');
+		view.setMode('unlinked');
+		await view.runNow();
+		expect(status?.textContent).toBe('Open a note to see its unlinked mentions.');
+		await view.onClose();
+	});
+});
