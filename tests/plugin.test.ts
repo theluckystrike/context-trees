@@ -124,4 +124,70 @@ describe('view keyboard and accessibility', () => {
 		expect(status?.textContent).toBe('Open a note to see its unlinked mentions.');
 		await view.onClose();
 	});
+
+	it('supports keyboard fold/unfold, aria-expanded sync, and keyboard open with safe line parsing', async () => {
+		const { ContextTreesView } = await import('../src/view');
+		const app = App.createConfigured__({
+			files: { 'notes/a.md': '# Pricing\n- Plans\n  - Team plan costs more' },
+		});
+		const plugin = new ContextTreesPlugin(app as never, manifest as never);
+		await plugin.loadSettings();
+		const leaf = app.workspace.getLeaf(false);
+		const view = new ContextTreesView(leaf as never, plugin);
+		await view.onOpen();
+		view.setQuery('Team plan');
+		await view.runNow();
+
+		const fileEl = view.contentEl.querySelector('.ct-file') as HTMLElement;
+		const fileToggle = fileEl.querySelector(':scope > .ct-file-head > .ct-toggle') as HTMLElement;
+		const fileName = fileEl.querySelector(':scope > .ct-file-head > .ct-file-name') as HTMLElement;
+		const branchNode = fileEl.querySelector('.ct-node.ct-heading') as HTMLElement;
+		const branchToggle = branchNode.querySelector(':scope > .ct-row > .ct-toggle') as HTMLElement;
+		const hitNode = fileEl.querySelector('.ct-node.is-hit') as HTMLElement;
+		const leafToggle = hitNode.querySelector(':scope > .ct-row > .ct-toggle') as HTMLElement;
+		const hitText = hitNode.querySelector(':scope > .ct-row > .ct-text') as HTMLElement;
+
+		expect(fileToggle.getAttribute('role')).toBe('button');
+		expect(fileToggle.getAttribute('tabindex')).toBe('0');
+		expect(fileToggle.getAttribute('aria-expanded')).toBe('true');
+		expect(branchToggle.getAttribute('role')).toBe('button');
+		expect(branchToggle.getAttribute('aria-expanded')).toBe('true');
+		expect(leafToggle.getAttribute('aria-hidden')).toBe('true');
+		expect(leafToggle.getAttribute('role')).toBeNull();
+		expect(fileName.getAttribute('role')).toBe('button');
+		expect(hitText.getAttribute('role')).toBe('button');
+
+		fileToggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+		expect(fileEl.classList.contains('is-collapsed')).toBe(true);
+		expect(fileToggle.getAttribute('aria-expanded')).toBe('false');
+
+		fileToggle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+		expect(fileEl.classList.contains('is-collapsed')).toBe(false);
+		expect(fileToggle.getAttribute('aria-expanded')).toBe('true');
+
+		branchToggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+		expect(branchNode.classList.contains('is-collapsed')).toBe(true);
+		expect(branchToggle.getAttribute('aria-expanded')).toBe('false');
+
+		view.foldAll(true);
+		expect(fileToggle.getAttribute('aria-expanded')).toBe('false');
+		expect(branchToggle.getAttribute('aria-expanded')).toBe('false');
+
+		view.foldAll(false);
+		expect(fileToggle.getAttribute('aria-expanded')).toBe('true');
+		expect(branchToggle.getAttribute('aria-expanded')).toBe('true');
+
+		const openAtSpy = vi.spyOn(view, 'openAt').mockResolvedValue(undefined);
+		fileName.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+		expect(openAtSpy).toHaveBeenCalledWith('notes/a.md', null, expect.any(KeyboardEvent));
+
+		hitText.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+		expect(openAtSpy).toHaveBeenCalledWith('notes/a.md', 2, expect.any(KeyboardEvent));
+
+		hitNode.dataset.line = 'not-a-number';
+		hitText.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+		expect(openAtSpy).toHaveBeenLastCalledWith('notes/a.md', null, expect.any(KeyboardEvent));
+
+		await view.onClose();
+	});
 });

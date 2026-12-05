@@ -128,6 +128,7 @@ export class ContextTreesView extends ItemView {
 		this.statusEl = root.createDiv({ cls: 'ct-status', attr: { role: 'status', 'aria-live': 'polite' } });
 		this.bodyEl = root.createDiv({ cls: 'ct-body' });
 		this.registerDomEvent(this.bodyEl, 'click', (e) => this.onBodyClick(e));
+		this.registerDomEvent(this.bodyEl, 'keydown', (e) => this.onBodyKeydown(e));
 		this.register(onProChange(() => this.syncHeader()));
 		this.registerEvent(
 			this.app.workspace.on('file-open', (f) => {
@@ -511,30 +512,41 @@ export class ContextTreesView extends ItemView {
 
 	private drawFile(r: FileResult): void {
 		const el = this.bodyEl.createDiv({ cls: 'ct-file', attr: { 'data-path': r.path } });
-		if (noteFolded(this.mem, r.path, this.plugin.settings.foldNotes)) el.addClass('is-collapsed');
+		const collapsed = noteFolded(this.mem, r.path, this.plugin.settings.foldNotes);
+		if (collapsed) el.addClass('is-collapsed');
 		const head = el.createDiv({ cls: 'ct-file-head' });
-		const tg = head.createSpan({ cls: 'ct-toggle' });
+		const tg = head.createSpan({
+			cls: 'ct-toggle',
+			attr: { role: 'button', tabindex: '0', 'aria-expanded': String(!collapsed), 'aria-label': `Toggle ${r.name}` },
+		});
 		setIcon(tg, 'chevron-down');
-		head.createSpan({ cls: 'ct-file-name', text: r.name, attr: { 'aria-label': r.path } });
+		head.createSpan({ cls: 'ct-file-name', text: r.name, attr: { role: 'button', tabindex: '0', 'aria-label': r.path } });
 		head.createSpan({ cls: 'ct-count', text: String(r.hits) });
 		const body = el.createDiv({ cls: 'ct-file-body' });
 		for (const n of r.tree) this.drawNode(body, n, r.path);
 	}
 
 	private drawNode(parent: HTMLElement, n: TreeNode, path: string): void {
+		const hasKids = n.children.length > 0;
+		const collapsed = hasKids && branchFolded(this.mem, path, n.line, n.text);
 		const el = parent.createDiv({ cls: `ct-node ct-${n.kind}`, attr: { 'data-line': String(n.line) } });
-		if (n.children.length > 0) el.dataset.text = n.text;
-		if (n.children.length > 0 && branchFolded(this.mem, path, n.line, n.text)) el.addClass('is-collapsed');
+		if (hasKids) el.dataset.text = n.text;
+		if (collapsed) el.addClass('is-collapsed');
 		if (n.kind === 'heading') el.addClass(`ct-h${String(Math.min(6, n.level ?? 1))}`);
 		if (n.hit) el.addClass('is-hit');
 		const row = el.createDiv({ cls: 'ct-row' });
-		const tg = row.createSpan({ cls: 'ct-toggle' });
-		if (n.children.length > 0) setIcon(tg, 'chevron-down');
+		const tg = row.createSpan({
+			cls: 'ct-toggle',
+			attr: hasKids
+				? { role: 'button', tabindex: '0', 'aria-expanded': String(!collapsed), 'aria-label': `Toggle ${n.text || 'branch'}` }
+				: { 'aria-hidden': 'true' },
+		});
+		if (hasKids) setIcon(tg, 'chevron-down');
 		else tg.addClass('is-leaf');
-		const text = row.createSpan({ cls: 'ct-text' });
+		const text = row.createSpan({ cls: 'ct-text', attr: { role: 'button', tabindex: '0' } });
 		drawLinkText(text, n.text, n.ranges);
 		if (n.text === '') text.setText('Empty line');
-		if (n.children.length > 0) {
+		if (hasKids) {
 			const kids = el.createDiv({ cls: 'ct-children' });
 			for (const c of n.children) this.drawNode(kids, c, path);
 		}
@@ -543,13 +555,67 @@ export class ContextTreesView extends ItemView {
 	foldAll(fold: boolean): void {
 		this.mem = foldAllMemory(this.mem, fold);
 		this.remember();
-		this.bodyEl.querySelectorAll('.ct-file').forEach((f) => f.toggleClass('is-collapsed', fold));
+		const expanded = String(!fold);
+		this.bodyEl.querySelectorAll('.ct-file').forEach((f) => {
+			f.toggleClass('is-collapsed', fold);
+			f.querySelector(':scope > .ct-file-head > .ct-toggle')?.setAttribute('aria-expanded', expanded);
+		});
 		this.bodyEl.querySelectorAll('.ct-node').forEach((f) => {
-			if (f.querySelector(':scope > .ct-children')) f.toggleClass('is-collapsed', fold);
+			if (f.querySelector(':scope > .ct-children')) {
+				f.toggleClass('is-collapsed', fold);
+				f.querySelector(':scope > .ct-row > .ct-toggle')?.setAttribute('aria-expanded', expanded);
+			}
 		});
 	}
 
-	// ---- clicks -------------------------------------------------------------------------------------------
+	// ---- clicks and keyboard ------------------------------------------------------------------------------
+
+	private parseLine(raw: string | undefined): number | null {
+		if (raw === undefined || raw === '') return null;
+		const parsed = Number(raw);
+		return Number.isFinite(parsed) ? parsed : null;
+	}
+
+	private toggleCollapse(owner: HTMLElement, file: HTMLElement): void {
+		if (owner !== file && !owner.querySelector(':scope > .ct-children')) return;
+		const nextCollapsed = !owner.hasClass('is-collapsed');
+		owner.toggleClass('is-collapsed', nextCollapsed);
+		const toggleSel = owner === file ? ':scope > .ct-file-head > .ct-toggle' : ':scope > .ct-row > .ct-toggle';
+		owner.querySelector(toggleSel)?.setAttribute('aria-expanded', String(!nextCollapsed));
+		const path = file.dataset.path ?? '';
+		const line = this.parseLine(owner.dataset.line) ?? 0;
+		this.mem = toggleKey(this.mem, owner === file ? path : branchKey(path, line, owner.dataset.text ?? ''));
+		this.remember();
+	}
+
+	private onBodyKeydown(e: KeyboardEvent): void {
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		const t = e.target as HTMLElement | null;
+		if (!t || t.closest('.ct-link')) return;
+		const file = t.closest<HTMLElement>('.ct-file');
+		if (!file) return;
+		const toggle = t.closest('.ct-toggle');
+		if (toggle && !toggle.classList.contains('is-leaf')) {
+			const owner = toggle.parentElement?.classList.contains('ct-file-head') ? file : t.closest<HTMLElement>('.ct-node');
+			if (owner) {
+				e.preventDefault();
+				this.toggleCollapse(owner, file);
+			}
+			return;
+		}
+		const path = file.dataset.path;
+		if (!path) return;
+		if (t.closest('.ct-file-name')) {
+			e.preventDefault();
+			void this.openAt(path, null, e);
+			return;
+		}
+		const node = t.closest<HTMLElement>('.ct-node');
+		if (t.closest('.ct-text') && node) {
+			e.preventDefault();
+			void this.openAt(path, this.parseLine(node.dataset.line), e);
+		}
+	}
 
 	private onBodyClick(e: MouseEvent): void {
 		const t = e.target as HTMLElement | null;
@@ -560,12 +626,7 @@ export class ContextTreesView extends ItemView {
 		const node = t.closest<HTMLElement>('.ct-node');
 		if (toggle) {
 			const owner = toggle.parentElement?.classList.contains('ct-file-head') ? file : node;
-			if (owner && (owner === file || owner.querySelector(':scope > .ct-children'))) {
-				owner.toggleClass('is-collapsed', !owner.hasClass('is-collapsed'));
-				const path = file.dataset.path ?? '';
-				this.mem = toggleKey(this.mem, owner === file ? path : branchKey(path, Number(owner.dataset.line), owner.dataset.text ?? ''));
-				this.remember();
-			}
+			if (owner) this.toggleCollapse(owner, file);
 			return;
 		}
 		const path = file.dataset.path;
@@ -581,15 +642,16 @@ export class ContextTreesView extends ItemView {
 			return;
 		}
 		const onNode = t.closest('.ct-row') !== null && node !== null;
-		void this.openAt(path, onNode ? Number(node.dataset.line) : null, e);
+		void this.openAt(path, onNode ? this.parseLine(node.dataset.line) : null, e);
 	}
 
 	/** Opens a note, at a line when one is given. A modifier key opens a new tab. */
-	async openAt(path: string, line: number | null, evt: MouseEvent | null): Promise<void> {
+	async openAt(path: string, line: number | null, evt: MouseEvent | KeyboardEvent | null): Promise<void> {
 		const file = this.app.vault.getFileByPath(path);
 		if (!file) return void new Notice('That note no longer exists.');
 		const leaf = this.app.workspace.getLeaf(evt ? Keymap.isModEvent(evt) : false);
-		await leaf.openFile(file, line === null ? undefined : { eState: { line } });
+		const safeLine = line !== null && Number.isFinite(line) ? line : null;
+		await leaf.openFile(file, safeLine === null ? undefined : { eState: { line: safeLine } });
 	}
 
 	// ---- export (Pro) ------------------------------------------------------------------------------------

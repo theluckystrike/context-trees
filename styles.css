@@ -191,6 +191,14 @@
 	color: var(--text-normal);
 }
 
+.ct-toggle:focus-visible,
+.ct-file-name:focus-visible,
+.ct-text:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: 1px;
+	border-radius: var(--radius-s);
+}
+
 .ct-heading > .ct-row > .ct-text {
 	font-weight: var(--font-semibold);
 }

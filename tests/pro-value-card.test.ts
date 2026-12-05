@@ -38,6 +38,9 @@ describe('ProValueCard and Rank 12 Pro upgrades', () => {
 		const setting = new Setting(document.createElement('div'));
 		row.render(setting, {} as never);
 		expect(setting.settingEl.textContent).toContain(PRO_VALUE_HEADLINE);
+		expect(PRO_VALUE_HEADLINE).toContain('278+');
+		expect(PRO_VALUE_COMPARE_TEXT).toContain('278+');
+		expect(PRO_BRAT_CTA_TEXT).toContain('141+');
 		const primaryCta = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
 		expect(primaryCta?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
 		expect(primaryCta?.getAttribute('href')).toContain('tier_id=690565');

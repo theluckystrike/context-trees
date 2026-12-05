@@ -1,9 +1,9 @@
 {
 	"id": "context-trees",
 	"name": "Context Trees",
-	"version": "1.4.13",
+	"version": "1.4.14",
 	"changes": [
-		"Pressing Escape in the search box now clears the query, the status line announces updates to screen readers, and unlinked mentions mode shows an accurate prompt when no note is open."
+		"Result tree toggles, note titles, and match lines now support keyboard navigation with Enter or Space, announce expanded or collapsed state with aria-expanded, and guard against non-numeric line attributes."
 	],
 	"tip": "Turn on Remember the view state in the settings to keep your folds and sort order between notes.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Context Trees is one of over 100 small plugins that I make. Thank you for using it to find things in your vault.",
